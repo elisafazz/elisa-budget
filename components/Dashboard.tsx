@@ -1,10 +1,9 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
-import { SurplusDial } from './SurplusDial'
-import { RowCard } from './RowCard'
+import { BudgetLine } from './BudgetLine'
 import { RowDialog } from './RowDialog'
+import { SpendingBar, type SpendingSegment } from './SpendingBar'
 import type { BudgetRow, Group } from '@/lib/types'
 import { EXPENSE_GROUP_ORDER } from '@/lib/types'
 
@@ -22,14 +21,24 @@ function isMazdaRow(item: string) {
   return MAZDA_KEYS.some((k) => lower.includes(k))
 }
 
-const GROUP_ACCENT: Record<Group, string> = {
-  Income: 'text-sage-deep',
-  Housing: 'text-ink',
-  Transportation: 'text-ink',
-  Food: 'text-ink',
-  Subscriptions: 'text-ink',
-  Financial: 'text-ink',
-  Other: 'text-ink',
+const GROUP_DOT: Record<Group, string> = {
+  Income: 'bg-sage',
+  Housing: 'bg-blue-400',
+  Transportation: 'bg-orange-400',
+  Food: 'bg-yellow-500',
+  Subscriptions: 'bg-purple-400',
+  Financial: 'bg-gray-400',
+  Other: 'bg-amber-700',
+}
+
+const GROUP_HEX: Record<Group, string> = {
+  Income: '#7a8b6f',
+  Housing: '#60a5fa',
+  Transportation: '#fb923c',
+  Food: '#eab308',
+  Subscriptions: '#c084fc',
+  Financial: '#9ca3af',
+  Other: '#b45309',
 }
 
 export function Dashboard({ initialRows, initialError }: Props) {
@@ -128,68 +137,108 @@ export function Dashboard({ initialRows, initialError }: Props) {
     )
   }
 
+  const surplusNegative = totals.surplus < 0
+
+  const spendingSegments = useMemo<SpendingSegment[]>(() => {
+    const out: SpendingSegment[] = []
+    for (const g of EXPENSE_GROUP_ORDER) {
+      const amount = grouped[g].reduce(
+        (s, r) => (whatIf && excluded.has(r.id) ? s : s + r.amount),
+        0
+      )
+      if (amount > 0) {
+        out.push({
+          name: g,
+          amount,
+          colorVar: GROUP_HEX[g],
+          kind: 'expense',
+        })
+      }
+    }
+    if (totals.surplus > 0) {
+      out.push({
+        name: 'Surplus',
+        amount: totals.surplus,
+        colorVar: '#7a8b6f',
+        kind: 'surplus',
+      })
+    }
+    return out
+  }, [grouped, totals.surplus, whatIf, excluded])
+
   return (
-    <main className="min-h-screen bg-cream pb-24">
-      <header className="px-6 sm:px-10 pt-10 pb-6 flex items-start justify-between gap-4">
-        <div>
-          <p className="text-xs uppercase tracking-[0.2em] text-muted">
+    <main className="min-h-screen bg-cream">
+      <header className="px-4 sm:px-6 py-3 flex items-center justify-between gap-4 border-b border-line bg-white">
+        <div className="flex items-center gap-6 min-w-0">
+          <h1 className="font-serif text-lg text-ink shrink-0">
             Personal budget
-          </p>
-          <h1 className="font-serif text-3xl sm:text-4xl text-ink mt-1">
-            Live dashboard
           </h1>
+          <div className="hidden md:flex items-center gap-5 text-sm tabular-nums">
+            <Stat label="Income" value={totals.income} accent="sage" />
+            <Stat
+              label="Expenses"
+              value={totals.expenses}
+              accent="ink"
+              sub={
+                whatIf && excluded.size > 0
+                  ? `live $${(totals.income - totals.liveSurplus).toLocaleString('en-US')}`
+                  : undefined
+              }
+            />
+            <Stat
+              label="Surplus"
+              value={totals.surplus}
+              accent={surplusNegative ? 'terra' : 'sage'}
+              big
+            />
+            {totals.mazda > 0 && (
+              <Stat
+                label="Jul 2026"
+                value={totals.surplusPostMazda}
+                accent="gold"
+              />
+            )}
+          </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
           <WhatIfToggle active={whatIf} onChange={setWhatIf} />
           <button
             onClick={logout}
-            className="text-xs text-muted hover:text-ink transition-colors px-3 py-2"
+            className="text-xs text-muted hover:text-ink transition-colors px-2"
           >
             log out
           </button>
         </div>
       </header>
 
-      <section className="px-6 sm:px-10 grid lg:grid-cols-2 gap-10 items-center">
-        <div className="flex justify-center">
-          <SurplusDial
-            income={totals.income}
-            expenses={totals.expenses}
-            whatIfActive={whatIf && excluded.size > 0}
-          />
-        </div>
-        <div className="space-y-3">
-          <Stat label="Income" value={totals.income} accent="sage" />
-          <Stat
-            label={whatIf && excluded.size > 0 ? 'Expenses (what-if)' : 'Expenses'}
-            value={totals.expenses}
-            accent="ink"
-          />
-          {whatIf && excluded.size > 0 && (
-            <p className="text-xs text-muted pl-1">
-              Live expenses: $
-              {(totals.income - totals.liveSurplus).toLocaleString('en-US')} ·{' '}
-              {excluded.size} item{excluded.size === 1 ? '' : 's'} excluded
-            </p>
-          )}
-          {totals.mazda > 0 && (
-            <MazdaProjection
-              currentSurplus={totals.liveSurplus}
-              postMazda={totals.surplusPostMazda}
-            />
-          )}
-        </div>
-      </section>
+      <div className="md:hidden px-4 py-3 border-b border-line bg-white flex items-center justify-around text-sm tabular-nums">
+        <Stat label="Income" value={totals.income} accent="sage" />
+        <Stat label="Expenses" value={totals.expenses} accent="ink" />
+        <Stat
+          label="Surplus"
+          value={totals.surplus}
+          accent={surplusNegative ? 'terra' : 'sage'}
+          big
+        />
+      </div>
 
-      <Section
-        title="Income"
-        accent={GROUP_ACCENT.Income}
-        subtotal={totals.income}
-        onAdd={() => setDialog({ kind: 'create', defaultGroup: 'Income' })}
-      >
-        <CardGrid>
-          {incomeRows.map((r) => (
-            <RowCard
+      <SpendingBar
+        income={totals.income}
+        segments={spendingSegments}
+        surplus={totals.surplus}
+        surplusNegative={surplusNegative}
+      />
+
+      <div className="p-3 sm:p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 auto-rows-min">
+        <GroupCard
+          name="Income"
+          dot={GROUP_DOT.Income}
+          rows={incomeRows}
+          subtotal={incomeRows.reduce((s, r) => s + r.amount, 0)}
+          liveSubtotal={undefined}
+          onAdd={() => setDialog({ kind: 'create', defaultGroup: 'Income' })}
+          renderRow={(r) => (
+            <BudgetLine
               key={r.id}
               row={r}
               whatIf={whatIf}
@@ -197,33 +246,29 @@ export function Dashboard({ initialRows, initialError }: Props) {
               onToggle={() => toggleExclude(r.id)}
               onEdit={() => setDialog({ kind: 'edit', row: r })}
             />
-          ))}
-          {incomeRows.length === 0 && <EmptyHint label="No income rows" />}
-        </CardGrid>
-      </Section>
+          )}
+        />
 
-      {EXPENSE_GROUP_ORDER.map((g) => {
-        const groupRows = grouped[g]
-        if (groupRows.length === 0) return null
-        const groupSubtotal = groupRows.reduce(
-          (s, r) =>
-            whatIf && excluded.has(r.id) ? s : s + r.amount,
-          0
-        )
-        const groupLive = groupRows.reduce((s, r) => s + r.amount, 0)
-        return (
-          <Section
-            key={g}
-            title={g}
-            accent={GROUP_ACCENT[g]}
-            subtotal={groupSubtotal}
-            liveSubtotal={groupLive !== groupSubtotal ? groupLive : undefined}
-            onAdd={() => setDialog({ kind: 'create', defaultGroup: g })}
-            sub={`${groupRows.length} row${groupRows.length === 1 ? '' : 's'}`}
-          >
-            <CardGrid>
-              {groupRows.map((r) => (
-                <RowCard
+        {EXPENSE_GROUP_ORDER.map((g) => {
+          const groupRows = grouped[g]
+          if (groupRows.length === 0) return null
+          const live = groupRows.reduce((s, r) => s + r.amount, 0)
+          const adjusted = groupRows.reduce(
+            (s, r) =>
+              whatIf && excluded.has(r.id) ? s : s + r.amount,
+            0
+          )
+          return (
+            <GroupCard
+              key={g}
+              name={g}
+              dot={GROUP_DOT[g]}
+              rows={groupRows}
+              subtotal={adjusted}
+              liveSubtotal={live !== adjusted ? live : undefined}
+              onAdd={() => setDialog({ kind: 'create', defaultGroup: g })}
+              renderRow={(r) => (
+                <BudgetLine
                   key={r.id}
                   row={r}
                   whatIf={whatIf}
@@ -231,11 +276,11 @@ export function Dashboard({ initialRows, initialError }: Props) {
                   onToggle={() => toggleExclude(r.id)}
                   onEdit={() => setDialog({ kind: 'edit', row: r })}
                 />
-              ))}
-            </CardGrid>
-          </Section>
-        )
-      })}
+              )}
+            />
+          )
+        })}
+      </div>
 
       <RowDialog
         mode={dialog}
@@ -251,47 +296,85 @@ function Stat({
   label,
   value,
   accent,
+  sub,
+  big,
 }: {
   label: string
   value: number
-  accent: 'sage' | 'ink'
+  accent: 'sage' | 'ink' | 'terra' | 'gold'
+  sub?: string
+  big?: boolean
 }) {
+  const cls =
+    accent === 'sage'
+      ? 'text-sage-deep'
+      : accent === 'terra'
+      ? 'text-terra'
+      : accent === 'gold'
+      ? 'text-gold'
+      : 'text-ink'
+  const negative = value < 0
   return (
-    <div className="flex items-baseline justify-between border-b border-line pb-3">
-      <p className="text-xs uppercase tracking-[0.18em] text-muted">{label}</p>
-      <p
-        className={`font-serif text-2xl ${
-          accent === 'sage' ? 'text-sage-deep' : 'text-ink'
-        }`}
-      >
-        ${value.toLocaleString('en-US')}
-      </p>
+    <div className="flex flex-col leading-tight">
+      <span className="text-[9px] uppercase tracking-[0.16em] text-muted">
+        {label}
+      </span>
+      <span className={`tabular-nums ${big ? 'font-serif text-lg' : 'text-sm'} ${cls}`}>
+        {negative ? '-' : ''}${Math.abs(value).toLocaleString('en-US')}
+      </span>
+      {sub && <span className="text-[9px] text-muted">{sub}</span>}
     </div>
   )
 }
 
-function MazdaProjection({
-  currentSurplus,
-  postMazda,
+function GroupCard({
+  name,
+  dot,
+  rows,
+  subtotal,
+  liveSubtotal,
+  onAdd,
+  renderRow,
 }: {
-  currentSurplus: number
-  postMazda: number
+  name: string
+  dot: string
+  rows: BudgetRow[]
+  subtotal: number
+  liveSubtotal: number | undefined
+  onAdd: () => void
+  renderRow: (r: BudgetRow) => React.ReactNode
 }) {
-  const delta = postMazda - currentSurplus
   return (
-    <div className="mt-2 p-4 rounded-xl bg-gold/10 border border-gold/30">
-      <p className="text-[10px] uppercase tracking-[0.18em] text-gold font-medium">
-        July 2026 projection
-      </p>
-      <p className="font-serif text-base text-ink mt-1">
-        Surplus jumps to{' '}
-        <span className="font-bold">
-          ${postMazda.toLocaleString('en-US')}
-        </span>{' '}
-        / mo when the Mazda loan is paid off
-        <span className="text-muted text-sm"> (+${delta.toLocaleString('en-US')})</span>
-      </p>
-    </div>
+    <section className="bg-white border border-line rounded-md overflow-hidden">
+      <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 border-b border-line bg-cream">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className={`w-1.5 h-1.5 rounded-full ${dot}`} />
+          <span className="text-[10px] uppercase tracking-[0.14em] text-ink font-semibold">
+            {name}
+          </span>
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          <span className="text-sm tabular-nums text-ink font-medium">
+            ${subtotal.toLocaleString('en-US')}
+          </span>
+          {liveSubtotal !== undefined && (
+            <span className="text-[10px] text-muted tabular-nums">
+              / ${liveSubtotal.toLocaleString('en-US')}
+            </span>
+          )}
+          <button
+            onClick={onAdd}
+            className="text-muted hover:text-ink transition-colors text-sm leading-none w-4 h-4 flex items-center justify-center"
+            aria-label="add row"
+          >
+            +
+          </button>
+        </div>
+      </div>
+      <div className="py-0.5">
+        {rows.map((r) => renderRow(r))}
+      </div>
+    </section>
   )
 }
 
@@ -305,79 +388,13 @@ function WhatIfToggle({
   return (
     <button
       onClick={() => onChange(!active)}
-      className={`relative px-4 py-2 rounded-full border text-xs uppercase tracking-[0.16em] transition-colors ${
+      className={`px-2.5 py-1 rounded-full border text-[10px] uppercase tracking-[0.14em] transition-colors ${
         active
           ? 'bg-gold/20 border-gold/40 text-gold'
           : 'bg-white border-line text-muted hover:border-ink/40'
       }`}
     >
-      {active ? 'what-if mode on' : 'what-if mode'}
+      {active ? 'what-if on' : 'what-if'}
     </button>
-  )
-}
-
-function Section({
-  title,
-  sub,
-  subtotal,
-  liveSubtotal,
-  accent,
-  children,
-  onAdd,
-}: {
-  title: string
-  sub?: string
-  subtotal?: number
-  liveSubtotal?: number
-  accent?: string
-  children: React.ReactNode
-  onAdd: () => void
-}) {
-  return (
-    <section className="px-6 sm:px-10 mt-12">
-      <div className="flex items-end justify-between mb-4 border-b border-line pb-3">
-        <div className="flex items-baseline gap-3">
-          <h2 className={`font-serif text-2xl ${accent ?? 'text-ink'}`}>
-            {title}
-          </h2>
-          {sub && <p className="text-xs text-muted">{sub}</p>}
-        </div>
-        <div className="flex items-baseline gap-4">
-          {subtotal !== undefined && (
-            <p className="font-serif text-lg text-ink">
-              ${subtotal.toLocaleString('en-US')}
-              {liveSubtotal !== undefined && (
-                <span className="text-xs text-muted ml-2">
-                  / ${liveSubtotal.toLocaleString('en-US')} live
-                </span>
-              )}
-            </p>
-          )}
-          <button
-            onClick={onAdd}
-            className="text-xs uppercase tracking-[0.16em] text-muted hover:text-ink transition-colors"
-          >
-            + add
-          </button>
-        </div>
-      </div>
-      {children}
-    </section>
-  )
-}
-
-function CardGrid({ children }: { children: React.ReactNode }) {
-  return (
-    <AnimatePresence mode="popLayout">
-      <motion.div layout className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
-        {children}
-      </motion.div>
-    </AnimatePresence>
-  )
-}
-
-function EmptyHint({ label }: { label: string }) {
-  return (
-    <p className="text-sm text-muted col-span-full italic py-6">{label}</p>
   )
 }
