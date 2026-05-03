@@ -7,7 +7,7 @@ import { EXPENSE_GROUP_ORDER } from '@/lib/types'
 
 type Mode =
   | { kind: 'edit'; row: BudgetRow }
-  | { kind: 'create'; defaultGroup?: Group }
+  | { kind: 'create'; defaultGroup?: Group; defaultCategory?: Category }
   | null
 
 type Props = {
@@ -39,7 +39,7 @@ export function RowDialog({ mode, onClose, onSaved, onDeleted }: Props) {
     } else {
       setItem('')
       setAmount('')
-      setCategory('Expense')
+      setCategory(mode.defaultCategory ?? 'Expense')
       setGroup(mode.defaultGroup ?? '')
       setNotes('')
     }
@@ -156,33 +156,39 @@ export function RowDialog({ mode, onClose, onSaved, onDeleted }: Props) {
                     const c = e.target.value as Category
                     setCategory(c)
                     if (c === 'Income') setGroup('Income')
+                    else if (c === 'Anticipated') setGroup('')
                     else if (group === 'Income') setGroup('')
                   }}
                   className="w-full px-4 py-2.5 bg-white border border-line rounded-lg text-ink focus:outline-none focus:border-sage"
                 >
                   <option value="Expense">Expense</option>
                   <option value="Income">Income</option>
+                  <option value="Anticipated">Anticipated</option>
                 </select>
               </div>
             </div>
 
-            <label className="block text-xs uppercase tracking-[0.16em] text-muted mb-2">
-              Group
-            </label>
-            <select
-              value={group}
-              onChange={(e) => setGroup(e.target.value as Group | '')}
-              className="w-full px-4 py-2.5 bg-white border border-line rounded-lg text-ink mb-4 focus:outline-none focus:border-sage"
-            >
-              {groupOptions.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
+            {category !== 'Anticipated' && (
+              <>
+                <label className="block text-xs uppercase tracking-[0.16em] text-muted mb-2">
+                  Group
+                </label>
+                <select
+                  value={group}
+                  onChange={(e) => setGroup(e.target.value as Group | '')}
+                  className="w-full px-4 py-2.5 bg-white border border-line rounded-lg text-ink mb-4 focus:outline-none focus:border-sage"
+                >
+                  {groupOptions.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </>
+            )}
 
             <label className="block text-xs uppercase tracking-[0.16em] text-muted mb-2">
-              Notes
+              {category === 'Anticipated' ? 'Due date' : 'Notes'}
             </label>
             <input
               value={notes}

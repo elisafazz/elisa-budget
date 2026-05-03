@@ -47,7 +47,12 @@ function pageToRow(page: NotionPage): BudgetRow {
   const titleArr = page.properties.Item?.title ?? []
   const notesArr = page.properties.Notes?.rich_text ?? []
   const categoryName = page.properties.Category?.select?.name
-  const category: Category = categoryName === 'Income' ? 'Income' : 'Expense'
+  const category: Category =
+    categoryName === 'Income'
+      ? 'Income'
+      : categoryName === 'Anticipated'
+      ? 'Anticipated'
+      : 'Expense'
   const groupName = page.properties.Group?.select?.name
   const group: Group | null =
     groupName && (GROUPS as string[]).includes(groupName)

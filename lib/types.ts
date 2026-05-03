@@ -1,4 +1,4 @@
-export type Category = 'Income' | 'Expense'
+export type Category = 'Income' | 'Expense' | 'Anticipated'
 
 export type Group =
   | 'Income'

@@ -4,12 +4,12 @@ import { useMemo, useState } from 'react'
 import { BudgetLine } from './BudgetLine'
 import { RowDialog } from './RowDialog'
 import { SpendingBar, type SpendingSegment } from './SpendingBar'
-import type { BudgetRow, Group } from '@/lib/types'
+import type { BudgetRow, Category, Group } from '@/lib/types'
 import { EXPENSE_GROUP_ORDER } from '@/lib/types'
 
 type DialogMode =
   | { kind: 'edit'; row: BudgetRow }
-  | { kind: 'create'; defaultGroup?: Group }
+  | { kind: 'create'; defaultGroup?: Group; defaultCategory?: Category }
   | null
 
 type Props = { initialRows: BudgetRow[]; initialError: string | null }
@@ -50,6 +50,7 @@ export function Dashboard({ initialRows, initialError }: Props) {
 
   const incomeRows = rows.filter((r) => r.category === 'Income')
   const expenseRows = rows.filter((r) => r.category === 'Expense')
+  const anticipatedRows = rows.filter((r) => r.category === 'Anticipated')
 
   const grouped = useMemo(() => {
     const buckets: Record<Group, BudgetRow[]> = {
@@ -282,6 +283,12 @@ export function Dashboard({ initialRows, initialError }: Props) {
         })}
       </div>
 
+      <AnticipatedSection
+        rows={anticipatedRows}
+        onAdd={() => setDialog({ kind: 'create', defaultCategory: 'Anticipated' })}
+        onEdit={(r) => setDialog({ kind: 'edit', row: r })}
+      />
+
       <RowDialog
         mode={dialog}
         onClose={() => setDialog(null)}
@@ -373,6 +380,70 @@ function GroupCard({
       </div>
       <div className="py-0.5">
         {rows.map((r) => renderRow(r))}
+      </div>
+    </section>
+  )
+}
+
+function AnticipatedSection({
+  rows,
+  onAdd,
+  onEdit,
+}: {
+  rows: BudgetRow[]
+  onAdd: () => void
+  onEdit: (r: BudgetRow) => void
+}) {
+  const total = rows.reduce((s, r) => s + r.amount, 0)
+  return (
+    <section className="mx-3 sm:mx-4 mb-4 bg-white border border-line rounded-md overflow-hidden">
+      <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 border-b border-line bg-cream">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="w-1.5 h-1.5 rounded-full bg-gold" />
+          <span className="text-[10px] uppercase tracking-[0.14em] text-ink font-semibold">
+            Anticipated Expenses
+          </span>
+          <span className="text-[9px] text-muted hidden sm:inline">
+            not included in monthly totals
+          </span>
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          {rows.length > 0 && (
+            <span className="text-sm tabular-nums text-ink font-medium">
+              ${total.toLocaleString('en-US')}
+            </span>
+          )}
+          <button
+            onClick={onAdd}
+            className="text-muted hover:text-ink transition-colors text-sm leading-none w-4 h-4 flex items-center justify-center"
+            aria-label="add anticipated expense"
+          >
+            +
+          </button>
+        </div>
+      </div>
+      <div className="divide-y divide-line/60">
+        {rows.length === 0 ? (
+          <p className="px-2.5 py-2 text-xs text-muted italic">None yet.</p>
+        ) : (
+          rows.map((r) => (
+            <button
+              key={r.id}
+              onClick={() => onEdit(r)}
+              className="w-full flex items-center justify-between px-2.5 py-1.5 hover:bg-cream/60 transition-colors"
+            >
+              <span className="text-sm text-ink">{r.item}</span>
+              <div className="flex items-center gap-3">
+                {r.notes && (
+                  <span className="text-xs text-muted">{r.notes}</span>
+                )}
+                <span className="text-sm tabular-nums text-ink">
+                  ${r.amount.toLocaleString('en-US')}
+                </span>
+              </div>
+            </button>
+          ))
+        )}
       </div>
     </section>
   )
